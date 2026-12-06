@@ -17,9 +17,38 @@ workflows:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             build
+
       - name: Zip the .app
         script: |
           cd build/Build/Products/Debug-iphonesimulator
           zip -r "$CM_BUILD_DIR/Bibodent-simulator.zip" Bibodent.app
+
     artifacts:
       - Bibodent-simulator.zip
+
+  ios-ipa-build:
+    name: Bibodent iOS IPA Build
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.bibodent.app
+
+    scripts:
+      - name: Set up code signing
+        script: |
+          xcode-project use-profiles
+
+      - name: Build IPA
+        script: |
+          xcode-project build-ipa \
+            --project "Bibodent.xcodeproj" \
+            --scheme "Bibodent" \
+            --config Release
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
