@@ -1,54 +1,48 @@
 workflows:
-  ios-simulator-build:
-    name: Bibodent iOS Simulator Build
+  ios-unsigned-ipa:
+    name: Bibodent Unsigned IPA Build
     instance_type: mac_mini_m2
     max_build_duration: 30
+
     environment:
       xcode: latest
+
     scripts:
-      - name: Build for iPhone Simulator
+      - name: Build for Physical iPhone
         script: |
+          set -e
+
           xcodebuild \
             -project Bibodent.xcodeproj \
             -scheme Bibodent \
-            -configuration Debug \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$CM_BUILD_DIR/build/Bibodent.xcarchive" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            archive
 
-      - name: Zip the .app
+      - name: Create Unsigned IPA
         script: |
-          cd build/Build/Products/Debug-iphonesimulator
-          zip -r "$CM_BUILD_DIR/Bibodent-simulator.zip" Bibodent.app
+          set -e
+
+          mkdir -p "$CM_BUILD_DIR/build/ipa/Payload"
+
+          cp -R \
+            "$CM_BUILD_DIR/build/Bibodent.xcarchive/Products/Applications/Bibodent.app" \
+            "$CM_BUILD_DIR/build/ipa/Payload/"
+
+          cd "$CM_BUILD_DIR/build/ipa"
+
+          zip -r "$CM_BUILD_DIR/Bibodent-unsigned.ipa" Payload
+
+      - name: Verify IPA
+        script: |
+          ls -lh "$CM_BUILD_DIR/Bibodent-unsigned.ipa"
+          unzip -t "$CM_BUILD_DIR/Bibodent-unsigned.ipa"
 
     artifacts:
-      - Bibodent-simulator.zip
-
-  ios-ipa-build:
-    name: Bibodent iOS IPA Build
-    instance_type: mac_mini_m2
-    max_build_duration: 30
-
-    environment:
-      xcode: latest
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.bibodent.app
-
-    scripts:
-      - name: Set up code signing
-        script: |
-          xcode-project use-profiles
-
-      - name: Build IPA
-        script: |
-          xcode-project build-ipa \
-            --project "Bibodent.xcodeproj" \
-            --scheme "Bibodent" \
-            --config Release
-
-    artifacts:
-      - build/ios/ipa/*.ipa
+      - Bibodent-unsigned.ipa
       - /tmp/xcodebuild_logs/*.log
